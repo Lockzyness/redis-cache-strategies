@@ -15,6 +15,7 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     implementation 'redis.clients:jedis:5.2.0'
     implementation 'org.postgresql:postgresql:42.7.4'
+    implementation 'org.apache.commons:commons-math3:3.6.1'
 }
 
 test {
