@@ -6,6 +6,10 @@ import org.example.cache.CacheStrategy;
 import org.example.cache.Counters;
 import org.example.cache.Item;
 import org.example.cache.NoCache;
+import org.example.cache.FixedTtl;
+import org.example.cache.InvalidateOnWrite;
+import org.example.cache.UpdateAwareTtl;
+import org.example.cache.UpdateTracker;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
@@ -188,17 +192,21 @@ public class Benchmark {
         Files.writeString(RESULTS, row + "\n", StandardOpenOption.APPEND);
     }
 
-    // ---------- quick test ----------
+    // ---------- quick test: invalidation loss ----------
     public static void main(String[] args) throws Exception {
         JedisPoolConfig poolConfig = new JedisPoolConfig();
-        poolConfig.setMaxTotal(64); // enough connections for up to 16 threads
+        poolConfig.setMaxTotal(64);
         try (JedisPool pool = new JedisPool(poolConfig, "localhost", 6379)) {
             try (Jedis j = pool.getResource()) {
-                j.configSet("save", ""); // no snapshots during runs
+                j.configSet("save", "");
             }
-            // Short test: 2 s warm-up, 10 s measured
             Config test = new Config("95/5", 8, 0.95, 2, 10, 10_000, 1);
-            run(NoCache::new, test, pool);
+
+            for (double loss : new double[]{0.01, 0.05}) {
+                run(() -> new InvalidateOnWrite(pool, loss), test, pool);
+                UpdateTracker tracker = new UpdateTracker(); // fresh tracker per run
+                run(() -> new UpdateAwareTtl(pool, tracker, true, loss), test, pool);
+            }
         }
     }
 }
