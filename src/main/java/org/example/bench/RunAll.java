@@ -21,6 +21,7 @@ public class RunAll {
     private static final int MEASURE_SEC = 60;
     private static final int NUM_ITEMS = 10_000;
     private static final int REPEATS = 3;
+    private static final int START_AT = 1; // to resume after a crash: set to the [n] of the run that was interrupted
 
     /** One experiment configuration. */
     record Plan(String strategy, String workload, double readRatio, int threads, double loss) {}
@@ -28,10 +29,10 @@ public class RunAll {
     public static void main(String[] args) throws Exception {
         List<Plan> plans = buildPlans();
         int total = plans.size() * REPEATS;
-        System.out.printf("Total runs: %d (about %d minutes)%n",
-                total, total * (WARMUP_SEC + MEASURE_SEC + 3) / 60);
+        System.out.printf("Total runs: %d (about %d minutes), starting at run %d%n",
+                total, (total - START_AT + 1) * (WARMUP_SEC + MEASURE_SEC + 3) / 60, START_AT);
 
-        backupOldResults();
+        if (START_AT == 1) backupOldResults(); // only clear old results on a fresh start
 
         JedisPoolConfig poolConfig = new JedisPoolConfig();
         poolConfig.setMaxTotal(64); // enough connections for up to 16 threads
@@ -43,6 +44,7 @@ public class RunAll {
             for (int repeat = 1; repeat <= REPEATS; repeat++) {  // repeat loop outermost
                 for (Plan p : plans) {
                     n++;
+                    if (n < START_AT) continue; // skip runs already finished
                     System.out.printf("[%d/%d] %s %s threads=%d loss=%.0f%% repeat=%d%n",
                             n, total, p.strategy(), p.workload(), p.threads(), p.loss() * 100, repeat);
                     Benchmark.Config cfg = new Benchmark.Config(p.workload(), p.threads(), p.readRatio(),
