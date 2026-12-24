@@ -1,0 +1,2 @@
+strategy,workload,threads,repeat,throughput_ops,read_mean_ms,read_p95_ms,write_mean_ms,write_p95_ms,hit_rate_pct,stale_rate_pct,db_qps,redis_mem_bytes,errors
+no-cache,95/5,8,1,23815.6000,0.2821,0.6294,1.3187,3.8808,,0.0000,23810.1000,673056,0

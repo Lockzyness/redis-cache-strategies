@@ -7,19 +7,21 @@ public class DataLoader {
     private static final int VALUE_SIZE = 1024; // about 1 KB per value
 
     public static void main(String[] args) throws Exception {
-        // Row count from the program arguments, default 10,000
         int rows = args.length > 0 ? Integer.parseInt(args[0]) : 10_000;
+        load(rows);
+    }
+
+    /** Empties the items table and inserts rows 1..rows, all at version 0. */
+    public static void load(int rows) throws Exception {
         long start = System.nanoTime();
 
         try (Connection conn = Db.connect()) {
             conn.setAutoCommit(false); // one transaction for the whole load
 
-            // 1. Empty the table so every load starts clean
             try (Statement st = conn.createStatement()) {
                 st.execute("TRUNCATE items");
             }
 
-            // 2. Insert rows in batches
             String sql = "INSERT INTO items (id, value, version) VALUES (?, ?, 0)";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 for (int id = 1; id <= rows; id++) {
@@ -27,15 +29,14 @@ public class DataLoader {
                     ps.setString(2, makeValue(id));
                     ps.addBatch();
                     if (id % BATCH_SIZE == 0) {
-                        ps.executeBatch(); // send every 1,000 rows
+                        ps.executeBatch();
                     }
                 }
-                ps.executeBatch(); // send any leftover rows
+                ps.executeBatch(); // any leftover rows
             }
 
             conn.commit();
 
-            // 3. Verify and report
             try (Statement st = conn.createStatement();
                  ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM items")) {
                 rs.next();
@@ -45,7 +46,6 @@ public class DataLoader {
         }
     }
 
-    // Same input always gives the same value, so loads are reproducible
     static String makeValue(int id) {
         String prefix = "item-" + id + "-";
         return prefix + "x".repeat(VALUE_SIZE - prefix.length());
